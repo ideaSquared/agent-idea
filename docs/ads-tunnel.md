@@ -19,7 +19,7 @@ Below, `example.com` stands for a domain on the ideaSquared Cloudflare account. 
 
 ## 1. Create the tunnel (Cloudflare dashboard)
 
-1. Zero Trust > Networks > Tunnels > **Create a tunnel** > Cloudflared. Name it `ads-staging`.
+1. Networking > Tunnels > **Create a tunnel** > Cloudflared. Name it `ads-staging`.
 2. Copy the tunnel token from the install command it shows (the long string after `--token`). Treat it as a secret.
 3. Add two routes to the tunnel. Open the tunnel > **Routes** > **Add route** > **Published application**, and fill
    in the form once per hostname:
@@ -47,19 +47,22 @@ Do this before starting cloudflared. ADS's Loki has `auth_enabled: false`, so on
 hostname would serve raw logs to anyone until Access is in front of it.
 
 
-1. Zero Trust > Access > Service auth > Service Tokens > **Create service token**. Name it `agent-idea`. Copy the
-   **Client ID** and **Client Secret** now: the secret is shown once.
-2. Zero Trust > Access > Applications > **Add an application** > Self-hosted. Name it `ads-staging-observability`
-   and add both hostnames (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is
-   covered.
+1. Zero Trust > Access controls > Service credentials > Service Tokens > **Create service token**. Name it
+   `agent-idea` and set **Duration** to **Non-expiring**. A token with an expiry stops working on that date, and
+   `idea logs ads` then fails with `Loki could not be read`. Copy the **Client ID** and **Client Secret** now: the
+   secret is shown once.
+2. Zero Trust > Access controls > Applications > **Add an application** > **Self-hosted and private**. Name it
+   `ads-staging-observability`. Select **Add public hostname** twice and add both hostnames
+   (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is covered.
 3. Add one policy: Action **Service Auth**, Include > Service Token > `agent-idea`. Add no Allow or Bypass policies:
-   then nothing but that token gets through. (If staff should open GlitchTip in a browser through this hostname,
-   add a separate Allow policy for their emails, and accept that it widens the door.)
+   then nothing but that token gets through. A request that carries a service token is checked against Service
+   Auth policies only, so an Allow policy never lets a wrong token in. (If staff should open GlitchTip in a browser
+   through this hostname, add a separate Allow policy for their emails, and accept that it widens the door.)
 
 Check it from any machine:
 
 ```bash
-# Without the token: Access refuses (403, or a redirect to its login page).
+# Without the token: Access refuses (401 or 403, or a redirect to its login page).
 curl -si https://ads-loki.example.com/loki/api/v1/labels | head -1
 
 # With the token: Loki answers with its label names (expect service, env, level).
@@ -146,5 +149,6 @@ idea errors ads --frames --limit 5   # with the latest event's stack frames, fil
 - Service token: create a new one, add it to the Access policy, `wrangler secret put` both values, then delete the
   old token.
 - GlitchTip token: create a new one, `wrangler secret put ADS_GLITCHTIP_TOKEN`, delete the old one.
-- Tunnel token: Zero Trust > Networks > Tunnels > `ads-staging` > refresh the token, then restart the container with
-  the new one.
+- Tunnel token: Networking > Tunnels > `ads-staging` > Overview > rotate (refresh) the token, then restart the
+  container with the new one. The old token makes no new connections, but the running container stays connected
+  until it restarts.
