@@ -56,8 +56,9 @@ hostname would serve raw logs to anyone until Access is in front of it.
    (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is covered.
 3. Add one policy: Action **Service Auth**, Include > Service Token > `agent-idea`. Add no Allow or Bypass policies:
    then nothing but that token gets through. A request that carries a service token is checked against Service
-   Auth policies only, so an Allow policy never lets a wrong token in. (If staff should open GlitchTip in a browser
-   through this hostname, add a separate Allow policy for their emails, and accept that it widens the door.)
+   Auth policies only, so an Allow policy never lets a wrong token in. To let staff open GlitchTip in a browser,
+   don't add an Allow policy here (it would also open Loki): give GlitchTip its own application, see
+   [7. Staff browser access to GlitchTip](#7-staff-browser-access-to-glitchtip).
 
 Check it from any machine:
 
@@ -144,11 +145,115 @@ idea errors ads --frames --limit 5   # with the latest event's stack frames, fil
 | `Loki could not be read` / `GlitchTip could not be read` (502) | The Worker got through to Cloudflare but not to the service: the tunnel is down, Access rejected the service token (check the policy is Service Auth for `agent-idea`), the GlitchTip token or slugs are wrong, or the service is down. Run the `curl` checks above. |
 | `You need to be in the ideaSquared/adoptdontshop team` (403) | Your GitHub login is not an active member of the project's team. |
 
+## 7. Staff browser access to GlitchTip
+
+Lets members of the `ideaSquared` / `AdoptDontShop` GitHub team open GlitchTip at
+`https://ads-glitchtip.example.com` (staging: `https://ads-glitchtip.adoptdontshop.app`) with a GitHub sign-in,
+then their own GlitchTip account. No SSH tunnel. Agent Idea keeps working through its service token.
+
+Step 2 put Loki and GlitchTip in one Access application. An Allow policy there would also let staff query raw Loki,
+so GlitchTip moves to its own application.
+
+### 7.1 GitHub as a login method (Cloudflare and GitHub)
+
+1. Zero Trust > Integrations > Identity providers > **Add new** > **GitHub**.
+2. Cloudflare offers a guided setup link (`https://<team>.cloudflareaccess.com/cdn-cgi/access/enterprise-setup/…`)
+   that creates and authorises the GitHub OAuth app, so there is no Client ID or secret to paste. Open it signed in
+   to GitHub as an **owner** of the `ideaSquared` organisation and grant the organisation access. The link holds a
+   one-time token: don't share it; start again in Cloudflare if it expired. (Manual alternative: a GitHub OAuth app
+   with callback `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`, its Client ID and secret pasted into
+   the identity provider.)
+3. **Test** the identity provider. The result must list `ideaSquared` with its teams, including `AdoptDontShop`. If
+   no teams are listed, grant organisation access: GitHub > the organisation > Settings > Third-party access.
+
+### 7.2 Take GlitchTip out of the shared application (Cloudflare)
+
+Do 7.2 and 7.3 back to back: in between, GlitchTip is not protected.
+
+1. Access controls > Applications > `ads-staging-observability` > Configure.
+2. Under Public hostnames, remove the GlitchTip hostname. Keep Loki. Save.
+
+### 7.3 A GlitchTip-only application (Cloudflare)
+
+1. Applications > **Add an application** > **Self-hosted and private**. Name: `ads-staging-glitchtip`. Session
+   duration: 24 hours.
+2. **Add public hostname**: subdomain `ads-glitchtip`, domain `example.com` (staging: `adoptdontshop.app`), path
+   empty. Check the full hostname reads `ads-glitchtip.example.com`. (On staging the subdomain was first saved as
+   `ads-staging`, which protected a hostname that doesn't exist and left GlitchTip public.)
+3. Policies (create each with **Create new policy**, then attach with **Select existing policies**):
+   - `agent-idea service token`: Action **Service Auth**, Include > Service Token > `agent-idea`. Add
+     `ads-ci-sourcemaps` here too once ADS source map upload is set up (ADS
+     `docs/runbooks/observability-enable.md` §6b).
+   - `AdoptDontShop team`: Action **Allow**, Include > **GitHub organization** > `ideaSquared`, team
+     `AdoptDontShop`. Cloudflare matches the team's display name exactly, so type `AdoptDontShop`, not the slug
+     `adoptdontshop`.
+4. Login methods: untick "Accept all available identity providers", tick **GitHub** only, turn on **Instant
+   Auth**. Save.
+
+### 7.4 Tell GlitchTip its public address (ADS server)
+
+GlitchTip builds links and its login's CSRF check from `GLITCHTIP_DOMAIN` (default `http://localhost:8000`):
+
+```bash
+sed -i '/^GLITCHTIP_DOMAIN=/d' /opt/ads/staging/.env && echo 'GLITCHTIP_DOMAIN=https://ads-glitchtip.adoptdontshop.app' >> /opt/ads/staging/.env
+grep -c '^GLITCHTIP_DOMAIN=' /opt/ads/staging/.env   # must print 1
+cd /opt/ads/staging && docker compose -f docker-compose.staging.yml $(bash scripts/deploy-overlay-args.sh) --env-file .env up -d glitchtip-web
+```
+
+`docker restart` would keep the old value; `up -d` recreates the container. After this, logging in through the SSH
+tunnel (`localhost:8000`) may fail with a CSRF error: use the public URL.
+
+### 7.5 Accounts (GlitchTip)
+
+GlitchTip has no mail server here (emails go to its log) and open sign-up is off. Invite each developer in GlitchTip
+> the org > Settings > Members > **Invite member** (role Member), then take the link from the log and send it
+privately:
+
+```bash
+docker logs staging-glitchtip-web-1 2>&1 | grep -iE 'invit|accept' | tail -10
+```
+
+### 7.6 Check
+
+```bash
+# Without credentials Access must answer 302 to <team>.cloudflareaccess.com. 200 means GlitchTip is public.
+curl -sI https://ads-glitchtip.example.com/ | grep -iE '^(HTTP|location)'
+# Windows (PowerShell or cmd):
+#   curl.exe -sI https://ads-glitchtip.example.com/ | findstr /i "HTTP location"
+idea errors ads   # must still list issues: the Service Auth policy works
+```
+
+Then open the URL in a browser: a GitHub sign-in (skipped silently if you are already signed in to GitHub and
+authorised the app), then the GlitchTip login. A GitHub account outside `AdoptDontShop` gets an access-denied page.
+
+### 7.7 Removing someone
+
+Remove them from the `AdoptDontShop` team (Cloudflare refuses them at their next sign-in, within the 24-hour
+session) and from GlitchTip > Members. To cut access at once: Zero Trust > My Team > Users > the user > **Revoke
+session**.
+
+## Gotchas
+
+| You see | Cause | Fix |
+| --- | --- | --- |
+| `curl` returns `error code: 1033` | No cloudflared connector is running for the tunnel. | Start the container (step 3); the tunnel shows Healthy. |
+| The Access login page comes back for a request that carries headers | The headers carry a Cloudflare **API token** (`cfat_…`), not a service token. | Use the service token's Client ID (ends in `.access`) and Client Secret. |
+| `curl -sI` returns `200` for GlitchTip | No Access application covers the hostname (typo, wrong zone, a path set, or it was removed from one app and not added to the other). | Fix the hostname in 7.3, or put it back on the old application until it is fixed. |
+| Everyone in the team gets access denied | The Allow policy says `adoptdontshop`. | Use the display name `AdoptDontShop`. |
+| "Your browser did something unexpected" after the GitHub step | Access lost its login cookie: a private window or a privacy extension. | Use a normal window or allow `cloudflareaccess.com` and `github.com`. Not a setup fault if a normal window works. |
+| An email-code page instead of GitHub | The application accepts the One-time PIN method. | Login methods: GitHub only, Instant Auth on. |
+| CSRF error at the GlitchTip login | `GLITCHTIP_DOMAIN` doesn't match the URL you opened. | 7.4, then recreate `glitchtip-web`. |
+| `head` / `grep` not recognised (Windows) | PowerShell and cmd don't have them. | `curl.exe … \| findstr /i "HTTP location"`. |
+| `idea errors ads` shows only `Error` | By design: only the error type is shown, never the message (it can contain personal data). | Read the message in GlitchTip. |
+| `GlitchTip could not be read` | Besides the causes in step 6: the GlitchTip app is missing the `agent-idea` Service Auth policy. | 7.3 step 3. |
+
 ## Rotating
 
 - Service token: create a new one, add it to the Access policy, `wrangler secret put` both values, then delete the
   old token.
 - GlitchTip token: create a new one, `wrangler secret put ADS_GLITCHTIP_TOKEN`, delete the old one.
+- Deploy token for this Worker (GitHub secret `CLOUDFLARE_API_TOKEN`) is a different thing from the service token:
+  revoking it makes the deploy fail with `Invalid access token [code: 9109]` until a new one is set.
 - Tunnel token: Networking > Tunnels > `ads-staging` > Overview > rotate (refresh) the token, then restart the
   container with the new one. The old token makes no new connections, but the running container stays connected
   until it restarts.
