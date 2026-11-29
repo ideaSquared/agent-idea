@@ -21,14 +21,25 @@ Below, `example.com` stands for a domain on the ideaSquared Cloudflare account. 
 
 1. Zero Trust > Networks > Tunnels > **Create a tunnel** > Cloudflared. Name it `ads-staging`.
 2. Copy the tunnel token from the install command it shows (the long string after `--token`). Treat it as a secret.
-3. Add two **public hostnames** to the tunnel:
+3. Add two routes to the tunnel. Open the tunnel > **Routes** > **Add route** > **Published application**, and fill
+   in the form once per hostname:
 
-   | Public hostname | Service |
-   | --- | --- |
-   | `ads-loki.example.com` | `HTTP` `loki:3100` |
-   | `ads-glitchtip.example.com` | `HTTP` `glitchtip-web:8080` |
+   | Field | Loki | GlitchTip |
+   | --- | --- | --- |
+   | Subdomain | `ads-loki` | `ads-glitchtip` |
+   | Domain | `example.com` | `example.com` |
+   | Path | leave empty | leave empty |
+   | Service URL | `http://loki:3100` | `http://glitchtip-web:8080` |
 
-   The service names are Docker names, because cloudflared runs on the same Docker network (next step).
+   - Check that **Full hostname** reads `ads-loki.example.com` (or `ads-glitchtip.example.com`) before you save.
+   - Use one level of subdomain (`ads-loki`, not `loki.ads`). A multi-level subdomain needs Advanced Certificate
+     Manager.
+   - Leave Path empty so that the route covers the whole host.
+   - The Service URL starts with `http://`, not `https://`. Loki and GlitchTip serve plain HTTP inside Docker, and
+     Cloudflare still serves HTTPS to the outside. The form's placeholder (`https://localhost:8080`) is only an
+     example.
+   - The service names are Docker names, because cloudflared runs on the same Docker network (step 3).
+   - Saving creates the DNS record for the hostname. You do not need to add one yourself.
 
 ## 2. Protect both hostnames with Cloudflare Access (before anything runs)
 
