@@ -51,9 +51,9 @@ hostname would serve raw logs to anyone until Access is in front of it.
    `agent-idea` and set **Duration** to **Non-expiring**. A token with an expiry stops working on that date, and
    `idea logs ads` then fails with `Loki could not be read`. Copy the **Client ID** and **Client Secret** now: the
    secret is shown once.
-2. Zero Trust > Access controls > Applications > **Add an application** > **Self-hosted and private**. Name it
-   `ads-staging-observability`. Select **Add public hostname** twice and add both hostnames
-   (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is covered.
+2. Zero Trust > Access controls > Applications > **Add an application** > **Self-hosted and private**, then choose
+   **Public DNS** (not Private destinations, Workers or Service auth). Name it `ads-staging-observability`. Add both
+   hostnames (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is covered.
 3. Add one policy: Action **Service Auth**, Include > Service Token > `agent-idea`. Add no Allow or Bypass policies:
    then nothing but that token gets through. A request that carries a service token is checked against Service
    Auth policies only, so an Allow policy never lets a wrong token in. (If staff should open GlitchTip in a browser
