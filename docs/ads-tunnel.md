@@ -17,6 +17,19 @@ configured"). Nothing in the adopt-dont-shop repo changes.
 Below, `example.com` stands for a domain on the ideaSquared Cloudflare account. Pick two hostnames, for example
 `ads-loki.example.com` and `ads-glitchtip.example.com`.
 
+## 0. Check Loki and GlitchTip are running on the server
+
+They are opt-in overlays in adopt-dont-shop, off by default. On the ADS staging server:
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Networks}}' | grep -E 'loki|glitchtip-web'
+```
+
+You need `staging-loki-1` `Up` and `staging-glitchtip-web-1` `Up (healthy)`, both on `ads-staging-network`. If
+they are missing, turn the overlays on first with adopt-dont-shop's `docs/runbooks/observability-enable.md`. That
+runbook's pre-flight test matters: one unhealthy overlay container stops the whole deploy and leaves ADS down
+(`docs/runbooks/deploy-stack-down.md`).
+
 ## 1. Create the tunnel (Cloudflare dashboard)
 
 1. Networking > Tunnels > **Create a tunnel** > Cloudflared. Name it `ads-staging`.
@@ -51,6 +64,11 @@ hostname would serve raw logs to anyone until Access is in front of it.
    `agent-idea` and set **Duration** to **Non-expiring**. A token with an expiry stops working on that date, and
    `idea logs ads` then fails with `Loki could not be read`. Copy the **Client ID** and **Client Secret** now: the
    secret is shown once.
+
+   This is a service token, not an API token (My Profile > API Tokens). Tell them apart by shape: a service
+   token's Client ID ends in `.access`, while an API token starts `cfat_`. Sending an API token as
+   `CF-Access-Client-Id`/`-Secret` gets Access's HTML error page, not Loki. Never paste either into a chat or an
+   issue; if you do, rotate it.
 2. Zero Trust > Access controls > Applications > **Add an application** > **Self-hosted and private**, then choose
    **Public DNS** (not Private destinations, Workers or Service auth). Name it `ads-staging-observability`. Add both
    hostnames (`ads-loki.example.com`, `ads-glitchtip.example.com`), with no path, so the whole host is covered.
