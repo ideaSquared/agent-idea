@@ -1,9 +1,9 @@
 import { parseArgs } from 'node:util';
-import { call, ENVIRONMENTS, PROJECT_NAMES } from "./client.js";
+import { call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN } from "./client.js";
 import { readVersion } from "./version.js";
 export const USAGE = `Agent Idea: sanitised logs for ideaSquared products.
 
-  idea logs <project> [--since <hours>] [--level debug|info|warn|error] [--env staging|production] [--search <text>] [--limit <n>] [--json]
+  idea logs <project> [--since <hours>] [--level debug|info|warn|error] [--env staging|production] [--search <text>] [--request-id <id>] [--limit <n>] [--json]
   idea runs <project> [--failed] [--limit <n>] [--json]       recent GitHub Actions runs
   idea run <project> <run id> [--tail <lines>] [--json]      a run's jobs, with each failed job's log
   idea errors <project> [--env staging|production] [--limit <n>] [--frames] [--json]    top unresolved errors (ads only), --frames adds file:line
@@ -65,6 +65,7 @@ export async function run(argv, deps) {
             level: { type: 'string' },
             env: { type: 'string' },
             search: { type: 'string' },
+            'request-id': { type: 'string' },
             limit: { type: 'string' },
             failed: { type: 'boolean' },
             tail: { type: 'string' },
@@ -88,12 +89,17 @@ export async function run(argv, deps) {
     if (values.env !== undefined && !ENVIRONMENTS.some((environment) => environment === values.env)) {
         throw new Error(`--env must be staging or production, not '${values.env}'.\n\n${USAGE}`);
     }
+    const requestId = values['request-id'];
+    if (requestId !== undefined && !REQUEST_ID_PATTERN.test(requestId)) {
+        throw new Error(`--request-id must be 1 to 128 characters of letters, digits and . _ : -\n\n${USAGE}`);
+    }
     if (command === 'logs') {
         const query = new URLSearchParams(Object.entries({
             since: values.since,
             level: values.level,
             env: values.env,
             search: values.search,
+            requestId,
             limit: values.limit,
         }).filter((entry) => entry[1] !== undefined));
         const body = (await call(deps, `/v1/logs/${encodeURIComponent(project)}?${query}`));

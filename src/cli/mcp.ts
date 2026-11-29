@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { ApiError, call, ENVIRONMENTS, PROJECT_NAMES, type ApiDeps } from './client.ts';
+import { ApiError, call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN, type ApiDeps } from './client.ts';
 
 // Each tool is a thin wrapper over one Agent Idea API route. The API checks access and sanitises; this only asks.
 export type Tool = {
@@ -108,12 +108,19 @@ export const TOOLS: readonly Tool[] = [
         .max(100)
         .optional()
         .describe('Case-insensitive text to match in message, route, service or error type.'),
+      request_id: z
+        .string()
+        .regex(REQUEST_ID_PATTERN, '1 to 128 characters of letters, digits and . _ : -')
+        .optional()
+        .describe(
+          "Only the events of one request, across services (ads only; other projects return an error). 1 to 128 characters of letters, digits and . _ : -, as in the gateway's x-request-id.",
+        ),
       limit: z.number().int().min(1).max(200).optional().describe('Most events to return. Default 50, max 200.'),
     },
     run: (args, api) =>
       call(
         api,
-        `${path('logs', args.project)}${query({ since: args.since_hours, level: args.level, env: args.env, search: args.search, limit: args.limit })}`,
+        `${path('logs', args.project)}${query({ since: args.since_hours, level: args.level, env: args.env, search: args.search, requestId: args.request_id, limit: args.limit })}`,
       ),
   }),
   tool({

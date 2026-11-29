@@ -450,6 +450,88 @@ describe('adopt-dont-shop (Loki and GlitchTip behind Cloudflare Access)', () => 
       LEAKS.forEach((leak) => expect(JSON.stringify(body)).not.toContain(leak));
     });
 
+    describe('requestId', () => {
+      const lokiQuery = (calls: Array<{ url: string }>) =>
+        new URL(calls.find((call) => call.url.includes('/loki/'))?.url ?? 'https://none.example').searchParams.get(
+          'query',
+        );
+
+      it('asks Loki for only that request, keeping the label selection', async () => {
+        const { calls } = stubAds(true);
+        const response = await worker.fetch(request('/v1/logs/ads?requestId=req.1:a-b_c', 't'), adsEnv());
+        expect(response.status).toBe(200);
+        expect(lokiQuery(calls)).toBe('{service=~".+"} |= "req.1:a-b_c" | json | meta_requestId="req.1:a-b_c"');
+      });
+
+      it('combines with env and level', async () => {
+        const { calls } = stubAds(true);
+        await worker.fetch(request('/v1/logs/ads?requestId=abc-123&env=staging&level=error', 't'), adsEnv());
+        expect(lokiQuery(calls)).toBe(
+          '{service=~".+", env="staging", level="error"} |= "abc-123" | json | meta_requestId="abc-123"',
+        );
+      });
+
+      it('accepts a 128 character id and refuses a 129 character one', async () => {
+        const { calls } = stubAds(true);
+        const ok = await worker.fetch(request(`/v1/logs/ads?requestId=${'a'.repeat(128)}`, 't'), adsEnv());
+        expect(ok.status).toBe(200);
+        const tooLong = await worker.fetch(request(`/v1/logs/ads?requestId=${'a'.repeat(129)}`, 't'), adsEnv());
+        expect(tooLong.status).toBe(400);
+        expect(calls.filter((call) => call.url.includes('/loki/'))).toHaveLength(1);
+      });
+
+      it.each([
+        ['an empty value', ''],
+        ['a quote', 'abc"def'],
+        ['a quote that closes the selector', 'abc"} |= "'],
+        ['a pipe', 'abc|json'],
+        ['a brace', 'abc{def}'],
+        ['a backtick', 'abc`def'],
+        ['a space', 'abc def'],
+        ['a backslash', 'abc\\def'],
+        ['a newline', 'abc\ndef'],
+        ['non-ASCII letters', 'ünï'],
+      ])('answers 400 for %s and never reaches Loki', async (_label, id) => {
+        const { calls } = stubAds(true);
+        const response = await worker.fetch(request(`/v1/logs/ads?requestId=${encodeURIComponent(id)}`, 't'), adsEnv());
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: 'Bad query' });
+        expect(calls.some((call) => call.url.includes('/loki/'))).toBe(false);
+      });
+
+      it('returns the same sanitised events, with no request id in them', async () => {
+        stubAds(true);
+        const response = await worker.fetch(request('/v1/logs/ads?requestId=req-1', 't'), adsEnv());
+        const body = await response.json();
+        expect(body).toEqual({
+          events: [
+            {
+              timestamp: '2026-11-14T17:51:41.868Z',
+              level: 'error',
+              service: 'gateway',
+              route: '/api/v1/pets/:param',
+              status: 500,
+              durationMs: 42,
+              errorType: 'TypeError',
+              message: 'request failed for [email] from [ip]',
+              stack: ['src/routes/pets.ts:42', 'process:7'],
+            },
+          ],
+          scanned: 1,
+        });
+        [...LEAKS, 'req-1', 'requestId', '0af76519'].forEach((leak) =>
+          expect(JSON.stringify(body)).not.toContain(leak),
+        );
+      });
+
+      it('refuses without team membership, before asking Loki', async () => {
+        const { calls } = stubAds(false);
+        const response = await worker.fetch(request('/v1/logs/ads?requestId=req-1', 't'), adsEnv());
+        expect(response.status).toBe(403);
+        expect(calls.some((call) => call.url.includes('/loki/'))).toBe(false);
+      });
+    });
+
     it('searches only sanitised events', async () => {
       stubAds(true);
       const hidden = await worker.fetch(request('/v1/logs/ads?search=alex', 't'), adsEnv());
@@ -696,6 +778,20 @@ describe('--env on /v1/logs and /v1/errors', () => {
     expect(response.status).toBe(200);
     expect(lokiSelector(calls)).toBe('{service=~".+", env="staging", level="error"}');
   });
+
+  const noRequestIds = (name: string) =>
+    `Project '${name}' has no way to filter by request id, so --request-id is not available`;
+
+  it.each(['pairflix', 'creatrgrid', 'agent-idea', 'ideasquared-bot'])(
+    'refuses a request id for %s, which reads Workers Logs, and calls nothing',
+    async (name) => {
+      const { calls } = stub();
+      const response = await worker.fetch(request(`/v1/logs/${name}?requestId=req-1`, 't'), adsEnv);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: noRequestIds(name) });
+      expect(calls.some((call) => call.url.includes('telemetry'))).toBe(false);
+    },
+  );
 
   it('leaves the Loki selector without an env matcher when --env is not given', async () => {
     const { calls } = stub();

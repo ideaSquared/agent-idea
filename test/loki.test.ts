@@ -19,6 +19,53 @@ describe('buildLogQL', () => {
   });
 });
 
+// Anything outside [A-Za-z0-9._:-] (or empty, or over 128) could break out of the LogQL string literal.
+const BAD_REQUEST_IDS = [
+  '',
+  'x'.repeat(129),
+  'abc"def',
+  'abc"} |= "',
+  'abc|json',
+  'abc{def}',
+  'abc`def',
+  'abc def',
+  'abc\\def',
+  'abc\ndef',
+  'abc,def',
+  'abc=def',
+  'abc~def',
+  'abc/def',
+  'abc;def',
+  'ünï',
+];
+
+describe('buildLogQL with a request id', () => {
+  it('adds a line filter and a parsed-field match after the unchanged label selection', () => {
+    expect(buildLogQL(undefined, undefined, 'req-1')).toBe(
+      '{service=~".+"} |= "req-1" | json | meta_requestId="req-1"',
+    );
+    expect(buildLogQL('error', undefined, 'req-1')).toBe(
+      '{service=~".+", level="error"} |= "req-1" | json | meta_requestId="req-1"',
+    );
+    expect(buildLogQL(undefined, 'staging', 'req-1')).toBe(
+      '{service=~".+", env="staging"} |= "req-1" | json | meta_requestId="req-1"',
+    );
+    expect(buildLogQL('error', 'staging', 'req-1')).toBe(
+      '{service=~".+", env="staging", level="error"} |= "req-1" | json | meta_requestId="req-1"',
+    );
+  });
+
+  it('accepts every allowed character and the 128 character limit', () => {
+    const id = `${'aZ09._:-'.repeat(16)}`;
+    expect(id).toHaveLength(128);
+    expect(buildLogQL(undefined, undefined, id)).toBe(`{service=~".+"} |= "${id}" | json | meta_requestId="${id}"`);
+  });
+
+  it.each(BAD_REQUEST_IDS)('refuses %j instead of building a query', (id) => {
+    expect(() => buildLogQL(undefined, undefined, id)).toThrow('request id');
+  });
+});
+
 describe('toRawEvent', () => {
   it('reads only the allowlisted fields of an @ideasquared/log line', () => {
     expect(toRawEvent(adsLogLine(), '1794678701868000000')).toEqual({
@@ -99,6 +146,29 @@ describe('fetchLokiLogs', () => {
       limit: '50',
       direction: 'backward',
     });
+  });
+
+  it('sends the request id query to Loki', async () => {
+    const { fetcher, calls } = fakeHttp({ [PATH]: { status: 200, body: lokiBody([]) } });
+    await fetchLokiLogs({ from: 1000, to: 2000, env: 'staging', requestId: 'req.1:a-b_c', limit: 50 }, config, fetcher);
+    expect(new URL(calls[0]?.url ?? '').searchParams.get('query')).toBe(
+      '{service=~".+", env="staging"} |= "req.1:a-b_c" | json | meta_requestId="req.1:a-b_c"',
+    );
+  });
+
+  it.each(BAD_REQUEST_IDS)('never calls Loki for the request id %j', async (id) => {
+    const { fetcher, calls } = fakeHttp({ [PATH]: { status: 200, body: lokiBody([]) } });
+    await expect(fetchLokiLogs({ from: 1, to: 2, requestId: id, limit: 1 }, config, fetcher)).rejects.toThrow();
+    expect(calls).toEqual([]);
+  });
+
+  it('returns the same raw shape for a request id query, with no request id in it', async () => {
+    const { fetcher } = fakeHttp({ [PATH]: { status: 200, body: lokiBody([['1794678701868000000', adsLogLine()]]) } });
+    const [event] = await fetchLokiLogs({ from: 1, to: 2, requestId: 'req-1', limit: 5 }, config, fetcher);
+    expect(Object.keys(event ?? {}).sort()).toEqual(
+      ['durationMs', 'errorType', 'level', 'message', 'route', 'service', 'stack', 'status', 'timestamp'].sort(),
+    );
+    expect(JSON.stringify(event)).not.toContain('req-1');
   });
 
   it('fails when Access turns the request away', async () => {

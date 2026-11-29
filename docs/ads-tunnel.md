@@ -170,6 +170,7 @@ in the dashboard, so they must live in the file):
 ```bash
 idea logs ads --since 24             # the last day of staging logs, sanitised
 idea logs ads --level error          # errors in the last hour
+idea logs ads --request-id <id>     # one request's events across services (queries Loki with a line filter and `| json | meta_requestId="<id>"`)
 idea errors ads                      # the 10 busiest unresolved issues
 idea errors ads --frames --limit 5   # with the latest event's stack frames, file:line only
 ```

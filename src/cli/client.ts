@@ -5,6 +5,9 @@ export const PROJECT_NAMES = ['ads', 'agent-idea', 'creatrgrid', 'ideasquared-bo
 
 export const ENVIRONMENTS = ['staging', 'production'] as const;
 
+// A request id as adopt-dont-shop's gateway accepts one. Keep in step with REQUEST_ID_PATTERN in src/sources/loki.ts.
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
+
 export type ApiDeps = {
   apiUrl: string;
   token: string | undefined;

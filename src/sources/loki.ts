@@ -12,15 +12,30 @@ export type LokiQuery = {
   level?: 'debug' | 'info' | 'warn' | 'error';
   // One of the fixed environment names, never user text: it goes straight into the selector.
   env?: Environment;
+  // A request id as the gateway accepts one (see REQUEST_ID_PATTERN). Checked again in buildLogQL.
+  requestId?: string;
   limit: number;
 };
+
+// 1 to 128 characters of letters, digits and `. _ : -`, the shape adopt-dont-shop's gateway accepts for a caller's
+// request id. It is not personal data, and since the value goes into a LogQL string literal this allow-list is also
+// the injection defence: it holds no quote, backtick, brace, pipe, space or backslash. The CLI keeps its own copy
+// (src/cli/client.ts) because it ships without the Worker code; a test checks they agree.
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 
 // Every stream adopt-dont-shop's Loki sink writes carries `service`, `env` (DEPLOY_ENV) and `level` labels. There is
 // deliberately no line filter: searching raw lines would reveal whether data the sanitiser removes (a name, an
 // email) is in them. Only the two enums reach the selector.
-export function buildLogQL(level?: LokiQuery['level'], env?: Environment): string {
+//
+// The one exception is a request id, which is not personal data and has a strict shape. It adds a line filter (cheap,
+// narrows the lines Loki parses) and a `json` stage matching the flattened `meta.requestId` (exact, not a substring).
+// The match never copies the id into the output. The id is checked here, at the last step before the query is built.
+export function buildLogQL(level?: LokiQuery['level'], env?: Environment, requestId?: string): string {
   const matchers = ['service=~".+"', ...(env ? [`env="${env}"`] : []), ...(level ? [`level="${level}"`] : [])];
-  return `{${matchers.join(', ')}}`;
+  const selector = `{${matchers.join(', ')}}`;
+  if (requestId === undefined) return selector;
+  if (!REQUEST_ID_PATTERN.test(requestId)) throw new Error('Invalid request id');
+  return `${selector} |= "${requestId}" | json | meta_requestId="${requestId}"`;
 }
 
 // Only the fields we read from an @ideasquared/log line. Everything else (other meta fields, the error message,
@@ -81,7 +96,7 @@ export async function fetchLokiLogs(
   fetcher: Fetch,
 ): Promise<Array<Record<string, unknown>>> {
   const params = new URLSearchParams({
-    query: buildLogQL(query.level, query.env),
+    query: buildLogQL(query.level, query.env, query.requestId),
     // Loki reads a decimal as seconds, so the millisecond bounds must be whole numbers before adding the zeros.
     start: `${Math.floor(query.from)}000000`,
     end: `${Math.ceil(query.to)}000000`,
