@@ -65,10 +65,27 @@ Check it from any machine:
 # Without the token: Access refuses (401 or 403, or a redirect to its login page).
 curl -si https://ads-loki.example.com/loki/api/v1/labels | head -1
 
-# With the token: Loki answers with its label names (expect service, env, level).
+# With the token: Loki answers with its label names.
 curl -s https://ads-loki.example.com/loki/api/v1/labels \
   -H "CF-Access-Client-Id: <client id>" -H "CF-Access-Client-Secret: <client secret>"
 ```
+
+The second command should print JSON like this (the order can differ, and Loki may add labels of its own, such as
+`service_name`):
+
+```json
+{ "status": "success", "data": ["env", "level", "service"] }
+```
+
+Anything else means a step is not finished:
+
+| You get | It means |
+| --- | --- |
+| `error code: 1033` | No cloudflared is connected to the tunnel. Do step 3, and check the tunnel shows **Healthy**. |
+| `502 Bad Gateway` | cloudflared is connected but cannot reach `loki:3100`: it is not on Loki's Docker network (step 3). |
+| An HTML login page, 401 or 403 | Access did not accept the token: check both headers and that the policy is Service Auth for `agent-idea`. |
+
+On Windows PowerShell, run `curl.exe` instead of `curl`, and put the command on one line without the `\`.
 
 ## 3. Run cloudflared on the ADS staging server
 
