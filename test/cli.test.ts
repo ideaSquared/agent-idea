@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatEvent, run, type Deps } from '../src/cli/main.ts';
+import { REQUEST_ID_PATTERN as CLI_REQUEST_ID_PATTERN } from '../src/cli/client.ts';
+import { formatEvent, run, USAGE, type Deps } from '../src/cli/main.ts';
+import { REQUEST_ID_PATTERN as API_REQUEST_ID_PATTERN } from '../src/sources/loki.ts';
 
 function deps(routes: Record<string, { status: number; body: unknown; headers?: Record<string, string> }>) {
   const lines: string[] = [];
@@ -69,6 +71,49 @@ describe('idea logs', () => {
     const { value, urls } = deps({ '/v1/logs/pairflix': { status: 200, body: { events: [] } } });
     await run(['logs', 'pairflix'], value);
     expect(new URL(urls[0] ?? '').searchParams.has('env')).toBe(false);
+  });
+
+  it('passes --request-id to the API', async () => {
+    const { value, urls } = deps({ '/v1/logs/ads': { status: 200, body: { events: [] } } });
+    await run(['logs', 'ads', '--level', 'error', '--request-id', 'req.1:a-b_c'], value);
+    expect(new URL(urls[0] ?? '').searchParams.toString()).toBe('level=error&requestId=req.1%3Aa-b_c');
+  });
+
+  it('sends no requestId without --request-id', async () => {
+    const { value, urls } = deps({ '/v1/logs/ads': { status: 200, body: { events: [] } } });
+    await run(['logs', 'ads'], value);
+    expect(new URL(urls[0] ?? '').searchParams.has('requestId')).toBe(false);
+  });
+
+  it.each(['', 'x'.repeat(129), 'a"b', 'a|b', 'a{b}', 'a`b', 'a b', 'a\\b', 'a,b', 'ünï'])(
+    'rejects the bad --request-id %j before calling the API',
+    async (id) => {
+      const { value, urls } = deps({});
+      await expect(run(['logs', 'ads', '--request-id', id], value)).rejects.toThrow(
+        '--request-id must be 1 to 128 characters of letters, digits and . _ : -',
+      );
+      expect(urls).toEqual([]);
+    },
+  );
+
+  it('shows the API refusal for a project that cannot filter by request id', async () => {
+    const { value } = deps({
+      '/v1/logs/pairflix': {
+        status: 400,
+        body: { error: "Project 'pairflix' has no way to filter by request id, so --request-id is not available" },
+      },
+    });
+    await expect(run(['logs', 'pairflix', '--request-id', 'req-1'], value)).rejects.toThrow(
+      "Project 'pairflix' has no way to filter by request id",
+    );
+  });
+
+  it('validates request ids exactly as the API does', () => {
+    expect(CLI_REQUEST_ID_PATTERN.source).toBe(API_REQUEST_ID_PATTERN.source);
+  });
+
+  it('documents --request-id in the usage text', () => {
+    expect(USAGE).toContain('[--request-id <id>]');
   });
 
   it('rejects an unknown environment before calling the API', async () => {

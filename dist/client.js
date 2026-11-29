@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 // The projects the API knows (src/projects.ts). The CLI ships on its own, so it keeps a copy; a test checks they match.
 export const PROJECT_NAMES = ['ads', 'agent-idea', 'creatrgrid', 'ideasquared-bot', 'pairflix'];
 export const ENVIRONMENTS = ['staging', 'production'];
+// A request id as adopt-dont-shop's gateway accepts one. Keep in step with REQUEST_ID_PATTERN in src/sources/loki.ts.
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 const WARN_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A warning when the token expires within WARN_DAYS, from the API's x-token-expires-at header. undefined otherwise.

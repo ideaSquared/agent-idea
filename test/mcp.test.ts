@@ -132,6 +132,12 @@ describe('get_logs', () => {
     expect(requests[0]?.url.searchParams.get('env')).toBe('staging');
   });
 
+  it('passes request_id to the API as requestId', async () => {
+    const { value, requests } = api({ '/v1/logs/ads': { status: 200, body: { events: [], scanned: 0 } } });
+    await callTool('get_logs', { project: 'ads', request_id: 'req.1:a-b_c' }, value);
+    expect(requests[0]?.url.searchParams.get('requestId')).toBe('req.1:a-b_c');
+  });
+
   it('rejects an unknown env before calling the API', async () => {
     const { value, requests } = api();
     expect((await callTool('get_logs', { project: 'pairflix', env: 'dev' }, value)).isError).toBe(true);
@@ -153,6 +159,11 @@ describe('get_logs', () => {
     { level: 'fatal' },
     { search: '' },
     { search: 'x'.repeat(101) },
+    { request_id: '' },
+    { request_id: 'x'.repeat(129) },
+    { request_id: 'a"b' },
+    { request_id: 'a|b' },
+    { request_id: 'a{b}' },
   ])('rejects out-of-bounds input %o', async (bad) => {
     const { value, requests } = api();
     const result = await callTool('get_logs', { project: 'pairflix', ...bad }, value);
@@ -280,6 +291,7 @@ describe('MCP server', () => {
       'level',
       'env',
       'search',
+      'request_id',
       'limit',
     ]);
   });

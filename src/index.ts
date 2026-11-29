@@ -4,6 +4,7 @@ import { cachedTeamMembership } from './access.ts';
 import {
   ENVIRONMENTS,
   noEnvironments,
+  noRequestIds,
   notReachable,
   ORG,
   PROJECTS,
@@ -14,7 +15,7 @@ import { routeRules, type RouteRules } from './route-words.ts';
 import { sanitiseEvent, scrubText, templateRoute, type SanitisedEvent } from './sanitise.ts';
 import { jobLogTail, listRuns, runJobs } from './sources/github-actions.ts';
 import { latestFrames, listIssues, MAX_TEXT, type GlitchTipConfig } from './sources/glitchtip.ts';
-import { fetchLokiLogs, type LokiConfig } from './sources/loki.ts';
+import { fetchLokiLogs, REQUEST_ID_PATTERN, type LokiConfig } from './sources/loki.ts';
 import { fetchWorkerLogs } from './sources/workers-logs.ts';
 
 // Bindings and vars come from worker-configuration.d.ts (`pnpm cf-typegen`). Every var and secret may be unset, since
@@ -59,6 +60,11 @@ const LogsParamsSchema = z.object({
   level: z.enum(['debug', 'info', 'warn', 'error']).optional(),
   env: z.enum(ENVIRONMENTS).optional(),
   search: z.string().min(1).max(100).optional(),
+  // Strict, because it goes into a LogQL query: see REQUEST_ID_PATTERN.
+  requestId: z
+    .string()
+    .regex(REQUEST_ID_PATTERN, 'requestId must be 1 to 128 characters of letters, digits and . _ : -')
+    .optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
@@ -96,7 +102,7 @@ async function rawLogs(
   name: string,
   project: Project,
   env: Env,
-  query: { from: number; to: number; level?: LogLevel; limit: number },
+  query: { from: number; to: number; level?: LogLevel; requestId?: string; limit: number },
   environment?: Environment,
 ): Promise<Array<Record<string, unknown>> | Response> {
   if (project.logs === 'loki') {
@@ -110,6 +116,8 @@ async function rawLogs(
       json({ error: 'Loki could not be read' }, 502),
     );
   }
+  // Workers Logs events carry no request id that is read or can be matched, so this is refused, as --env is.
+  if (query.requestId) return json({ error: noRequestIds(name) }, 400);
   const workers = environment ? project.environments?.[environment] : project.workers;
   if (!workers) return json({ error: noEnvironments(name) }, 400);
   if (!env.CF_ACCOUNT_ID || !env.CF_API_TOKEN) return json({ error: 'Workers Logs is not configured' }, 503);
@@ -120,14 +128,14 @@ async function logs(url: URL, name: string, project: Project, env: Env, key: str
   const params = LogsParamsSchema.safeParse(Object.fromEntries(url.searchParams));
   if (!params.success)
     return json({ error: 'Bad query', details: params.error.issues.map((issue) => issue.message) }, 400);
-  const { since, level, env: environment, search, limit } = params.data;
+  const { since, level, env: environment, search, requestId, limit } = params.data;
 
   const to = Date.now();
   const raw = await rawLogs(
     name,
     project,
     env,
-    { from: to - since * HOUR, to, level, limit: search ? SEARCH_SCAN : limit },
+    { from: to - since * HOUR, to, level, requestId, limit: search ? SEARCH_SCAN : limit },
     environment,
   );
   if (raw instanceof Response) return raw;

@@ -25,6 +25,7 @@ idea logs creatrgrid                          # the last hour, oldest first
 idea logs creatrgrid --level error --since 24 # errors in the last 24 hours
 idea logs pairflix --env staging              # only staging's logs (or --env production)
 idea logs pairflix --search youtube           # events mentioning youtube
+idea logs ads --request-id 3f2b8c1e-9d4a-4b7e-8f1a-2c3d4e5f6a7b   # follow one request across ads's services
 idea logs ideasquared-bot --json              # JSON, for piping into other tools or an LLM
 idea runs pairflix --failed                   # recent failed GitHub Actions runs, with their ids
 idea run pairflix 43639019850                 # that run's jobs, and the sanitised log of each failed job
@@ -46,6 +47,13 @@ idea access ads                               # check you are in the project's t
   `production` and do not match `--env staging`.
 - `--search` matches the **sanitised** events only (message, route, service, error type), among the newest ~1,000 in
   the window. It never searches raw logs, so it can't reveal whether hidden data (a slug, an email) is in them.
+- `--request-id <id>` (ads only) returns only that request's log events, across all services, in the same sanitised
+  shape. Every adopt-dont-shop log line written during a request carries `meta.requestId`, and the gateway only
+  accepts a caller-supplied id of 1 to 128 characters of letters, digits and `. _ : -` (otherwise it makes a UUID), so
+  an id is not personal data. The CLI and the API accept exactly that shape and nothing else, which is also what keeps
+  the value safe inside the LogQL query: anything else is a usage error in the CLI and a `400` from the API, and never
+  reaches Loki. The id is used to match lines only; it is not added to the output. For every other project, which reads
+  Workers Logs, it fails with a message naming the project, as `--env` does, and calls nothing.
 - It signs in with `GH_TOKEN`, `GITHUB_TOKEN` or your `gh` login, and talks to `AGENT_IDEA_URL`
   (default `https://agent-idea.idea-squared.workers.dev`).
 - When your GitHub token expires within 30 days, every command prints a warning to stderr with the date. GitHub
@@ -77,7 +85,7 @@ Or add it to a repo's `.mcp.json`:
 | --- | --- | --- |
 | `list_projects` | none | |
 | `check_access` | `GET /v1/access/:project` | `project` |
-| `get_logs` | `GET /v1/logs/:project` | `project`, `since_hours` (max 168), `level`, `env`, `search`, `limit` (max 200) |
+| `get_logs` | `GET /v1/logs/:project` | `project`, `since_hours` (max 168), `level`, `env`, `search`, `request_id` (ads only), `limit` (max 200) |
 | `list_runs` | `GET /v1/runs/:project` | `project`, `failed`, `limit` (max 50) |
 | `get_run` | `GET /v1/runs/:project/:runId` | `project`, `run_id`, `tail` (max 300) |
 | `get_errors` | `GET /v1/errors/:project` | `project` (ads only), `env`, `limit` (max 25), `frames` |
@@ -141,7 +149,7 @@ emails are never written in the first place. The sanitiser is the safety net, no
 | Source | Projects | How |
 | --- | --- | --- |
 | Cloudflare Workers Logs | agent-idea, creatrgrid, ideasquared-bot, pairflix | Workers Observability telemetry query API, filtered to the project's Worker scripts. Only the timestamp, level, service, path, status, wall time and message are read; Cloudflare's client IP, location, headers and TLS details are never touched. |
-| Loki | ads | adopt-dont-shop staging's Loki, reached through a Cloudflare Tunnel behind Cloudflare Access (see [Phase 4](#phase-4-adopt-dont-shop)). A LogQL `query_range` selects by the `service`, `level` and (with `--env staging`) `env` labels only, with no line filter. From each `@ideasquared/log` JSON line only the timestamp, level, service, message, `meta.route`, `meta.status`, `meta.durationMs`, the error type and the stack's `at` lines are read; other meta fields and the error message are never touched. |
+| Loki | ads | adopt-dont-shop staging's Loki, reached through a Cloudflare Tunnel behind Cloudflare Access (see [Phase 4](#phase-4-adopt-dont-shop)). A LogQL `query_range` selects by the `service`, `level` and (with `--env staging`) `env` labels only, with no line filter. The one exception is `--request-id`: a validated id (1 to 128 of `[A-Za-z0-9._:-]`) adds `\|= "<id>" \| json \| meta_requestId="<id>"`, so only that request's lines come back; the id is matched, never read into the output. From each `@ideasquared/log` JSON line only the timestamp, level, service, message, `meta.route`, `meta.status`, `meta.durationMs`, the error type and the stack's `at` lines are read; other meta fields and the error message are never touched. |
 | GlitchTip | ads | adopt-dont-shop's GlitchTip (Sentry API), through the same tunnel. The project's unresolved issues: short id, scrubbed title and culprit, count, first and last seen, level. Optionally the latest event's stack frames as `file:line`. Never the permalink, event bodies, exception values, request data, user, tags, breadcrumbs or source context. |
 | GitHub Actions | all | GitHub's API, called with **your own** token (the one that passed the team check), so no extra secret. Runs list the workflow, event, result, short commit and time; the branch only when it is the default branch, and never the commit message, PR title or who triggered it. A run's failed jobs come with the last lines of their log (80 by default, `--tail` up to 300), each line sanitised like any log message. |
 
@@ -153,7 +161,8 @@ token: the Worker sends `CF-Access-Client-Id` and `CF-Access-Client-Secret` on e
 GlitchTip API token for GlitchTip.
 
 - `idea logs ads` takes the same options as for any project, and the events come back in the same sanitised shape.
-  `--search` matches sanitised events only, among the newest ~1,000 in the window.
+  `--search` matches sanitised events only, among the newest ~1,000 in the window. `--request-id <id>` follows one
+  request across services (the LogQL is `{...labels...} |= "<id>" | json | meta_requestId="<id>"`).
 - `idea errors ads [--limit n] [--frames] [--json]` lists the busiest unresolved issues. Titles and culprits are
   scrubbed like log messages; frames are `file:line`, cut to the path after `src/`, in-app frames first.
 - Unconfigured is a valid state: until the tunnel, Access and secrets are set up, both answer `501` with
@@ -168,7 +177,7 @@ GlitchTip token, and the Worker's secrets and vars) is in [docs/ads-tunnel.md](d
 | --- | --- |
 | `GET /health` | `{ "ok": true }`, no token needed |
 | `GET /v1/access/:project` | `200` with your login and team if you are in the project's team; `401` with no or a bad token, `403` when not in the team, `404` for an unknown project |
-| `GET /v1/logs/:project` | `{ "events": [...], "scanned": n }`, sanitised, newest first. Query: `since` (hours, default 1, max 168), `level`, `env` (`staging` or `production`; `400` naming the project if it cannot tell environments apart, or for ads `production`, which is not behind the tunnel), `search` (matched against sanitised events), `limit` (default 50, max 200). Same `401`/`403`/`404`, plus `400` for a bad query |
+| `GET /v1/logs/:project` | `{ "events": [...], "scanned": n }`, sanitised, newest first. Query: `since` (hours, default 1, max 168), `level`, `env` (`staging` or `production`; `400` naming the project if it cannot tell environments apart, or for ads `production`, which is not behind the tunnel), `search` (matched against sanitised events), `requestId` (ads only: 1 to 128 characters of letters, digits and `. _ : -`, otherwise `400`; `400` naming the project for any project that reads Workers Logs), `limit` (default 50, max 200). Same `401`/`403`/`404`, plus `400` for a bad query |
 | `GET /v1/errors/:project` | `{ "issues": [...] }`, the busiest unresolved errors first. Query: `env` (as for logs: ads serves `staging` only, `production` is a `400`), `limit` (default 10, max 25), `frames=true` for each issue's latest stack frames. `404` for a project with no error tracker (only `ads` has one), `501` while GlitchTip is not configured, `502` if it can't be reached |
 | `GET /v1/runs/:project` | `{ "runs": [...] }`, newest first. Query: `limit` (default 10, max 50), `failed=true` |
 | `GET /v1/runs/:project/:runId` | `{ "jobs": [...] }`: each job's result and failed steps, plus a sanitised `log` tail for failed jobs. Query: `tail` (default 80, max 300) |

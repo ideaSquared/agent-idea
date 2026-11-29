@@ -27,6 +27,11 @@ export function noEnvironments(name: string): string {
   return `Project '${name}' has no way to tell environments apart, so --env is not available`;
 }
 
+// The message for a project whose log source cannot be filtered by request id (everything but Loki).
+export function noRequestIds(name: string): string {
+  return `Project '${name}' has no way to filter by request id, so --request-id is not available`;
+}
+
 // The message for an environment of a project whose source only serves the other one.
 export function notReachable(name: string, environment: Environment): string {
   return `The ${environment} logs and errors for '${name}' are not reachable through Agent Idea yet: only the staging server's Loki and GlitchTip are behind the tunnel`;
