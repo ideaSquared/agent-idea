@@ -8,7 +8,7 @@
     "CF_ACCOUNT_ID": "3f6731f1c1d43d5d6274d16218e08d56",
     // adopt-dont-shop staging, behind a Cloudflare Tunnel and Access (docs/ads-tunnel.md). Empty means not set up:
     // `idea logs ads` and `idea errors ads` then answer 501. Example: "https://ads-loki.example.com".
-    "ADS_LOKI_URL": "",
+    "ADS_LOKI_URL": "https://ads-loki.adoptdontshop.app",
     "ADS_GLITCHTIP_URL": "",
     "ADS_GLITCHTIP_ORG": "",
     "ADS_GLITCHTIP_PROJECT": ""
