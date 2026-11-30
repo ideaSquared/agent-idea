@@ -14,6 +14,11 @@ Agent Idea Worker ──CF-Access-Client-Id/Secret──▶ Cloudflare Access �
 Until every step is done, both commands answer `501` ("ADS logs are not configured" / "ADS errors are not
 configured"). Nothing in the adopt-dont-shop repo changes.
 
+The same tunnel also carries the ADS **staging site** (`staging`, `staging-api`, `staging-admin` and
+`staging-rescue` on `adoptdontshop.app`). That part is set up and documented in adopt-dont-shop,
+`docs/infrastructure/STAGING-SETUP.md` step 7, not here. See
+[What the ADS staging site reuses](#what-the-ads-staging-site-reuses) before you change anything below.
+
 Below, `example.com` stands for a domain on the ideaSquared Cloudflare account. Pick two hostnames, for example
 `ads-loki.example.com` and `ads-glitchtip.example.com`.
 
@@ -268,6 +273,22 @@ Remove them from the `AdoptDontShop` team (Cloudflare refuses them at their next
 session) and from GlitchTip > Members. To cut access at once: Zero Trust > My Team > Users > the user > **Revoke
 session**.
 
+## What the ADS staging site reuses
+
+Staging is not reachable from the internet directly: the tunnel is its only way in, and Cloudflare Access admits
+only the `AdoptDontShop` GitHub team. It depends on four things this document sets up, so a change to any of them
+changes staging too:
+
+| Set up here | Staging uses it for | If you change it |
+| --- | --- | --- |
+| Tunnel `ads-staging` (step 1) | Four more routes on the same tunnel, each to `http://ads_gateway:8080`. | Deleting the tunnel takes the staging site offline. Leave routes you did not add. |
+| Container `cloudflared-agent-idea` (step 3) | Reaching `ads_gateway`, the edge nginx, on `ads-staging-network`. | While it is stopped, staging is offline as well as `idea logs ads` and `idea errors ads`. Keep it on `ads-staging-network`. |
+| GitHub login method (7.1) | The sign-in for the staging site. | Removing it locks everyone out of staging and GlitchTip. |
+| Policy `AdoptDontShop team` (7.3) | The Allow policy of the Access application `ads-staging`. | Editing it changes who can open staging. |
+
+Staging adds two Access applications of its own, `ads-staging` and `ads-staging-ops`. Do not add the staging
+hostnames to the applications in this document, and do not add the `agent-idea` service token to the staging ones.
+
 ## Gotchas
 
 | You see | Cause | Fix |
@@ -275,6 +296,7 @@ session**.
 | `curl` returns `error code: 1033` | No cloudflared connector is running for the tunnel. | Start the container (step 3); the tunnel shows Healthy. |
 | The Access login page comes back for a request that carries headers | The headers carry a Cloudflare **API token** (`cfat_…`), not a service token. | Use the service token's Client ID (ends in `.access`) and Client Secret. |
 | `curl -sI` returns `200` for GlitchTip | No Access application covers the hostname (typo, wrong zone, a path set, or it was removed from one app and not added to the other). | Fix the hostname in 7.3, or put it back on the old application until it is fixed. |
+| A hostname is public although it is listed on an application | The **Domain** dropdown in the hostname form starts on another domain of the account, so the application protects a hostname that does not exist. Nothing warns you. | Check the full hostname on every entry before saving, then run the `curl -sI` check. |
 | Everyone in the team gets access denied | The Allow policy says `adoptdontshop`. | Use the display name `AdoptDontShop`. |
 | "Your browser did something unexpected" after the GitHub step | Access lost its login cookie: a private window or a privacy extension. | Use a normal window or allow `cloudflareaccess.com` and `github.com`. Not a setup fault if a normal window works. |
 | An email-code page instead of GitHub | The application accepts the One-time PIN method. | Login methods: GitHub only, Instant Auth on. |
@@ -292,4 +314,4 @@ session**.
   revoking it makes the deploy fail with `Invalid access token [code: 9109]` until a new one is set.
 - Tunnel token: Networking > Tunnels > `ads-staging` > Overview > rotate (refresh) the token, then restart the
   container with the new one. The old token makes no new connections, but the running container stays connected
-  until it restarts.
+  until it restarts. The ADS staging site is offline for the few seconds the container takes to restart.
