@@ -1,5 +1,4 @@
-# Dependabot keeps the npm dependencies (it reads pnpm lockfiles) and the GitHub Actions current, including
-# the pinned ideaSquared/shipper commit in the deploy workflow.
+# Only security updates: open-pull-requests-limit 0 disables version updates; routine bumps are done by hand.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,6 +8,7 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/London
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore(deps)
     cooldown:
@@ -27,6 +27,7 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/London
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore(ci)
     cooldown:
