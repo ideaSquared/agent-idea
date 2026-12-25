@@ -94,7 +94,7 @@ jobs:
 
   # Tags main as v<version> and publishes a GitHub Release with generated notes, once the tests pass for this commit
   # and package.json has a version with no release yet. Users install the CLI from GitHub
-  # (`pnpm add -g github:ideaSquared/agent-idea#v<version>` pins one). To release: bump `version` in a PR and merge it.
+  # (`pnpm add -g github:ideaSquared/agent-idea#v<version>` pins one). Every PR bumps `version`; merging it releases.
   release:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

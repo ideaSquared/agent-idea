@@ -22,4 +22,8 @@ Agent Idea: sanitised logs for every ideaSquared product, gated by GitHub team m
   `vitest.config.ts`; add a new test file there when it imports Node-only code (the CLI, the MCP server).
 - The sanitiser (`src/sanitise.ts`) fails closed: anything not on an allowlist is dropped or replaced. Add a line to
   the PII test lines in `test/sanitise.test.ts` for every new kind of leak.
+- Every PR bumps `version` in the root `package.json` (and `VERSION` in `src/cli/mcp.ts`) by Semantic Versioning: major for a breaking change (minor below 1.0.0), minor for a
+  feature, patch for everything else, docs and CI included. Bump once per PR, from the version on the latest main.
+  Merging it tags `vX.Y.Z` and publishes a GitHub Release once CI passes.
+  `packages/log` and `packages/ops` have their own `version`: bump it too when that package changes.
 - Conventional commits, checked by commitlint on `commit-msg`. After changing `wrangler.jsonc` run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.
