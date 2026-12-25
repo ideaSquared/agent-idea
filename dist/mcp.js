@@ -125,7 +125,7 @@ export const TOOLS = [
         run: (args, api) => call(api, `${path('errors', args.project)}${query({ env: args.env, limit: args.limit, frames: args.frames })}`),
     }),
 ];
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export function createServer(api, tools = TOOLS) {
     const server = new McpServer({ name: 'agent-idea', version: VERSION });
     for (const item of tools) {
