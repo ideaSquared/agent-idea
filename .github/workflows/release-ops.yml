@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# A release is never cut off half way, and two never run at once.
+# A release is never cut off half way, two never run at once, and every waiting run is kept (`queue: max`).
 concurrency:
   group: release-ops
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:
