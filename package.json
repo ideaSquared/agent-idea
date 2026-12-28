@@ -22,24 +22,24 @@
     "hooks:install": "husky"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@ideasquared/log": "workspace:*",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.177.0"
   },
   "bin": {
     "idea": "dist/cli.js"
