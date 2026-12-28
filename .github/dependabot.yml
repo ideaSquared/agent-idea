@@ -18,6 +18,8 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+  # ideaSquared/shipper is bumped here too. Its workflows run the scripts of the commit in the `uses:` line, so the bump of
+  # `uses:` is the whole change.
   - package-ecosystem: github-actions
     directory: /
     schedule:
