@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN } from "./client.js";
-import { readVersion } from "./version.js";
+import { call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN } from './client.js';
+import { readVersion } from './version.js';
 export const USAGE = `Agent Idea: sanitised logs for ideaSquared products.
 
   idea logs <project> [--since <hours>] [--level debug|info|warn|error] [--env staging|production] [--search <text>] [--request-id <id>] [--limit <n>] [--json]

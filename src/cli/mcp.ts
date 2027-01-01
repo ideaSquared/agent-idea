@@ -166,7 +166,7 @@ export const TOOLS: readonly Tool[] = [
   }),
 ];
 
-export const VERSION = '0.2.5';
+export const VERSION = '0.2.6';
 
 export function createServer(api: ApiDeps, tools: readonly Tool[] = TOOLS): McpServer {
   const server = new McpServer({ name: 'agent-idea', version: VERSION });

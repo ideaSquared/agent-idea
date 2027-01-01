@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { apiFromEnv } from "./client.js";
-import { run } from "./main.js";
-import { serveStdio } from "./mcp.js";
+import { apiFromEnv } from './client.js';
+import { run } from './main.js';
+import { serveStdio } from './mcp.js';
 function fail(error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

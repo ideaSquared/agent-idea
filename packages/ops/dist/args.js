@@ -1,4 +1,4 @@
-import { OpsError } from "./contract.js";
+import { OpsError } from './contract.js';
 const ID = /^\S{1,128}$/;
 function checkValue(field, value) {
     const bad = (what) => {
