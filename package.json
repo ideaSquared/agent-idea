@@ -1,6 +1,6 @@
 {
   "name": "agent-idea",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "Sanitised logs for every ideaSquared product, gated by GitHub write access.",
   "license": "UNLICENSED",
@@ -18,7 +18,7 @@
     "typecheck": "tsc && tsc -p packages/log && tsc -p packages/ops",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "oxlint",
     "hooks:install": "husky"
   },
   "dependencies": {
@@ -29,15 +29,12 @@
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@eslint/js": "^10.0.1",
     "@ideasquared/log": "workspace:*",
     "@types/node": "^24.19.5",
-    "eslint": "^10.17.0",
-    "globals": "^17.15.1",
     "husky": "^9.1.7",
+    "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
   },
