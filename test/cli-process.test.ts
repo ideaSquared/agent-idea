@@ -43,7 +43,7 @@ describe('idea command line', () => {
   });
 
   it('prints no colour codes', () => {
-    // eslint-disable-next-line no-control-regex -- ESC is what starts an ANSI code
+    // oxlint-disable-next-line no-control-regex -- ESC is what starts an ANSI code
     expect(idea('--help').stdout).not.toMatch(/\x1b\[/);
   });
 });

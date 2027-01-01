@@ -621,9 +621,10 @@ describe('adopt-dont-shop (Loki and GlitchTip behind Cloudflare Access)', () => 
 
     it('scrubs stack frame paths', async () => {
       const event = glitchTipEvent();
-      const values = (
-        event.entries[0]?.data as { values: Array<{ stacktrace: { frames: Array<Record<string, unknown>> } }> }
-      ).values;
+      const entry = event.entries[0];
+      if (!entry) throw new Error('the event has no entry');
+      const values = (entry.data as { values: Array<{ stacktrace: { frames: Array<Record<string, unknown>> } }> })
+        .values;
       values[0]?.stacktrace.frames.push({ filename: '/opt/ads/src/alex@example.org.ts', lineNo: 9, inApp: true });
       stubAds(true, { event });
       const response = await worker.fetch(request('/v1/errors/ads?frames=true', 't'), adsEnv());
