@@ -1,6 +1,6 @@
 {
   "name": "agent-idea",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Sanitised logs for every ideaSquared product, gated by GitHub write access.",
   "license": "UNLICENSED",
@@ -34,7 +34,7 @@
     "husky": "^9.1.7",
     "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
-    "typescript": "~6.0.3",
+    "typescript": "~7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
   },

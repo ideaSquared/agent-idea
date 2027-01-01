@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { ApiError, call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN } from "./client.js";
+import { ApiError, call, ENVIRONMENTS, PROJECT_NAMES, REQUEST_ID_PATTERN } from './client.js';
 function text(value, isError = false) {
     return { content: [{ type: 'text', text: value }], ...(isError ? { isError: true } : {}) };
 }
@@ -125,7 +125,7 @@ export const TOOLS = [
         run: (args, api) => call(api, `${path('errors', args.project)}${query({ env: args.env, limit: args.limit, frames: args.frames })}`),
     }),
 ];
-export const VERSION = '0.2.5';
+export const VERSION = '0.2.6';
 export function createServer(api, tools = TOOLS) {
     const server = new McpServer({ name: 'agent-idea', version: VERSION });
     for (const item of tools) {

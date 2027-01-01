@@ -1,15 +1,15 @@
 import { z } from 'zod';
 export declare const OPS_CONTRACT_VERSION = 1;
-export declare const FIELD_TYPES: readonly ["string", "number", "boolean", "enum", "id"];
-export declare const OPS_ERROR_CODES: readonly ["unauthenticated", "forbidden", "not_found", "invalid_argument", "internal"];
+export declare const FIELD_TYPES: readonly ['string', 'number', 'boolean', 'enum', 'id'];
+export declare const OPS_ERROR_CODES: readonly ['unauthenticated', 'forbidden', 'not_found', 'invalid_argument', 'internal'];
 export declare const FieldSchema: z.ZodObject<{
     name: z.ZodString;
     type: z.ZodEnum<{
-        string: "string";
-        number: "number";
         boolean: "boolean";
         enum: "enum";
         id: "id";
+        number: "number";
+        string: "string";
     }>;
     required: z.ZodBoolean;
     description: z.ZodString;
@@ -29,11 +29,11 @@ export declare const CommandSchema: z.ZodObject<{
     fields: z.ZodArray<z.ZodObject<{
         name: z.ZodString;
         type: z.ZodEnum<{
-            string: "string";
-            number: "number";
             boolean: "boolean";
             enum: "enum";
             id: "id";
+            number: "number";
+            string: "string";
         }>;
         required: z.ZodBoolean;
         description: z.ZodString;
@@ -59,11 +59,11 @@ export declare const CatalogSchema: z.ZodObject<{
         fields: z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             type: z.ZodEnum<{
-                string: "string";
-                number: "number";
                 boolean: "boolean";
                 enum: "enum";
                 id: "id";
+                number: "number";
+                string: "string";
             }>;
             required: z.ZodBoolean;
             description: z.ZodString;
@@ -75,45 +75,45 @@ export declare const CatalogSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type Catalog = z.infer<typeof CatalogSchema>;
 export declare const ModeSchema: z.ZodEnum<{
-    run: "run";
     preview: "preview";
+    run: "run";
 }>;
 export type Mode = z.infer<typeof ModeSchema>;
 export declare const InvokeRequestSchema: z.ZodObject<{
     command: z.ZodString;
     args: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     mode: z.ZodEnum<{
-        run: "run";
         preview: "preview";
+        run: "run";
     }>;
 }, z.core.$strip>;
 export type InvokeRequest = z.infer<typeof InvokeRequestSchema>;
 export declare const InvokeResponseSchema: z.ZodObject<{
     command: z.ZodString;
     mode: z.ZodEnum<{
-        run: "run";
         preview: "preview";
+        run: "run";
     }>;
     result: z.ZodUnknown;
     summary: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export type InvokeResponse = z.infer<typeof InvokeResponseSchema>;
 export declare const OpsErrorCodeSchema: z.ZodEnum<{
-    unauthenticated: "unauthenticated";
     forbidden: "forbidden";
-    not_found: "not_found";
-    invalid_argument: "invalid_argument";
     internal: "internal";
+    invalid_argument: "invalid_argument";
+    not_found: "not_found";
+    unauthenticated: "unauthenticated";
 }>;
 export type OpsErrorCode = z.infer<typeof OpsErrorCodeSchema>;
 export declare const ErrorResponseSchema: z.ZodObject<{
     error: z.ZodObject<{
         code: z.ZodEnum<{
-            unauthenticated: "unauthenticated";
             forbidden: "forbidden";
-            not_found: "not_found";
-            invalid_argument: "invalid_argument";
             internal: "internal";
+            invalid_argument: "invalid_argument";
+            not_found: "not_found";
+            unauthenticated: "unauthenticated";
         }>;
         message: z.ZodString;
     }, z.core.$strip>;
